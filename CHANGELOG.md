@@ -1,3 +1,10 @@
+## 2.4
+
+- New look: screens are drawn with the Ink library (headers, buttons, list rows, highlight)
+- The file list scrolls row by row, shows folder and file icons and longer names
+- Moving bar while a large folder is being read
+- Headers are taller, so 5 rows of a file are shown instead of 6, and 2 instead of 3 while typing
+
 ## 2.3
 
 - Renamed from Text Editor to Text processor, the app file is now `text_processor.fap`

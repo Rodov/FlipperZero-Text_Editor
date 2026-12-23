@@ -84,7 +84,9 @@ ufbt
 
 | Файл | Что внутри |
 |---|---|
-| `text_processor.c` | Экраны, кнопки, запуск и завершение |
+| `text_processor.c` | Кнопки, списки, запуск и завершение |
+| `screens.c` | Отрисовка экранов |
+| `ink/` | Библиотека [Ink](https://github.com/DarkFlippers/flipper-ink): заголовки, кнопки, строки. Не править, обновляется целиком |
 | `document.c` | Чтение файла частями, список правок, сохранение |
 | `layout.c` | Разбиение текста на строки экрана |
 | `keyboard.h` | Раскладка экранной клавиатуры |
@@ -117,4 +119,4 @@ Create, view and edit files right on the Flipper Zero, as text or as HEX. Files 
 
 ## Лицензия / License
 
-MIT. Шрифт в `font_cyrillic.h` - Misc-Fixed 5x8, public domain.
+MIT. Шрифт в `font_cyrillic.h` - Misc-Fixed 5x8, public domain. Библиотека Ink - MIT, (c) 2026 mishamyte.

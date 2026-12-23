@@ -19,7 +19,7 @@ jobs:
       - name: Check version
         run: |
           grep -qF "fap_version=\"${GITHUB_REF_NAME#v}\"" application.fam
-          grep -qF "FAP_VERSION \"${GITHUB_REF_NAME#v}\"" text_processor.c
+          grep -qF "FAP_VERSION \"${GITHUB_REF_NAME#v}\"" screens.c
           test -f ".github/release-notes/$GITHUB_REF_NAME.md"
 
       - name: Build

@@ -7,316 +7,27 @@
 
 #include <toolbox/path.h>
 
-#define ROW_HEIGHT 9
-#define CHAR_WIDTH 6
-#define CHAR_OTHER 0x7F // Метка символа, которого нет в шрифте
-#define SCROLL_STEP 16u
-
 // Здесь между запусками хранится папка, где были последний раз
 #define LAST_FOLDER_PATH APP_DATA_PATH("last_folder.txt")
 #define FOLDER_PATH_SIZE 512u
 
 // Список папки. По первому знаку папки при сортировке встают раньше файлов
-#define ENTRY_FOLDER 'D'
-#define ENTRY_FILE 'F'
-#define ENTRY_NAME_SIZE 256u
-#define LIST_STEP 64u
+#define ENTRY_FOLDER      'D'
+#define ENTRY_FILE        'F'
+#define ENTRY_NAME_SIZE   256u
+#define LIST_STEP         64u
 #define LIST_HEAP_RESERVE (24u * 1024u)
-
-#define KEYBOARD_Y 37
-#define KEYBOARD_CELL_WIDTH 8
-
-#ifndef FAP_VERSION
-#define FAP_VERSION "2.3"
-#endif
+#define LOADING_DELAY     200u // Через сколько мс показать полосу и как часто её двигать
+#define LOADING_STEP      100u
 
 // *****************
-// Функции отрисовки
+// Функция отрисовки
 // *****************
-// Символ моноширинным шрифтом; y - нижняя линия букв
-static void draw_symbol(Canvas* canvas, int32_t x, int32_t y, uint16_t symbol) {
-    if(symbol == CHAR_OTHER) {
-        canvas_draw_frame(canvas, x, y - 6, 5, 6);
-    } else if(symbol > 0xFF) {
-        canvas_set_custom_u8g2_font(canvas, font_cyrillic);
-        canvas_draw_glyph(canvas, x, y, symbol);
-        canvas_set_font(canvas, FontKeyboard);
-    } else if(symbol != ' ') {
-        canvas_draw_glyph(canvas, x, y, symbol);
-    }
-}
-
-static void draw_symbols(Canvas* canvas, int32_t y, const uint16_t* symbols) {
-    for(uint8_t i = 0; symbols[i]; i++) {
-        draw_symbol(canvas, 1 + i * CHAR_WIDTH, y, symbols[i]);
-    }
-}
-
-static void draw_header(Canvas* canvas, const Frame* frame) {
-    const bool edit = frame->mode != VIEWING;
-    canvas_set_font(canvas, FontKeyboard);
-    // При правке заголовок тёмный, чтобы режимы не путались
-    if(edit) {
-        canvas_draw_box(canvas, 0, 0, 128, ROW_HEIGHT);
-        canvas_set_color(canvas, ColorWhite);
-    } else {
-        canvas_draw_line(canvas, 0, ROW_HEIGHT - 1, 127, ROW_HEIGHT - 1);
-    }
-
-    const bool naming = frame->mode == NAMING;
-    for(uint8_t i = 0; !naming && frame->name[i]; i++) {
-        draw_symbol(canvas, 1 + i * CHAR_WIDTH, 7, frame->name[i]);
-    }
-
-    char info[12];
-    const char* kind = frame->hex ? "HEX" : "TXT";
-    if(naming) {
-        canvas_draw_str(canvas, 1, 7, "New file name:");
-        info[0] = '\0';
-    } else if(edit) {
-        snprintf(info, sizeof(info), "%sEDIT %s", frame->modified ? "*" : "", kind);
-    } else {
-        snprintf(info, sizeof(info), "%s %u%%", kind, frame->percent);
-    }
-    canvas_draw_str(canvas, 127 - (int32_t)strlen(info) * CHAR_WIDTH, 7, info);
-    canvas_set_color(canvas, ColorBlack);
-}
-
-static void draw_text(Canvas* canvas, const Frame* frame) {
-    for(uint8_t row = 0; row < frame->row_count; row++) {
-        const int32_t y = ROW_HEIGHT * (row + 1);
-        for(uint8_t column = 0; frame->text[row][column]; column++) {
-            const uint16_t symbol = frame->text[row][column];
-            const int32_t x = 1 + column * CHAR_WIDTH;
-            draw_symbol(canvas, x, y + 8, symbol);
-        }
-    }
-
-    if(frame->mode != VIEWING) {
-        // Курсор стоит между символами
-        const int32_t x = frame->cursor_column * CHAR_WIDTH;
-        const int32_t y = ROW_HEIGHT * (frame->cursor_row + 1);
-        canvas_draw_line(canvas, x, y, x, y + 8);
-        canvas_draw_line(canvas, MAX(x - 1, 0), y, x + 1, y);
-        canvas_draw_line(canvas, MAX(x - 1, 0), y + 8, x + 1, y + 8);
-    }
-}
-
-static void draw_list(Canvas* canvas, const Frame* frame) {
-    canvas_set_font(canvas, FontKeyboard);
-    canvas_draw_box(canvas, 0, 0, 128, ROW_HEIGHT);
-    canvas_set_color(canvas, ColorWhite);
-    draw_symbols(canvas, 7, frame->path);
-    canvas_set_color(canvas, ColorBlack);
-
-    const uint8_t selected_row = frame->entry_index % LIST_ROWS;
-    for(uint8_t row = 0; row < frame->row_count; row++) {
-        const int32_t y = ROW_HEIGHT * (row + 1) + 1;
-        if(row == selected_row) {
-            canvas_draw_box(canvas, 0, y, 123, ROW_HEIGHT);
-            canvas_set_color(canvas, ColorWhite);
-        }
-        draw_symbols(canvas, y + 7, frame->text[row]);
-        canvas_set_color(canvas, ColorBlack);
-    }
-
-    if(frame->entry_count) {
-        elements_scrollbar_pos(
-            canvas,
-            128,
-            ROW_HEIGHT + 1,
-            LIST_ROWS * ROW_HEIGHT,
-            frame->entry_index,
-            frame->entry_count);
-    } else {
-        canvas_set_font(canvas, FontSecondary);
-        canvas_draw_str_aligned(
-            canvas,
-            64,
-            28,
-            AlignCenter,
-            AlignCenter,
-            frame->creating ? "No folders inside" : "Empty folder");
-    }
-    canvas_set_font(canvas, FontSecondary);
-    if(!frame->is_root) elements_button_left(canvas, "Up");
-    if(frame->creating) {
-        elements_button_center(canvas, "Select");
-    } else if(frame->entry_count && !frame->is_folder) {
-        elements_button_center(canvas, "Open");
-    }
-    if(frame->is_folder) elements_button_right(canvas, "Enter");
-}
-
-static void draw_hex(Canvas* canvas, const Frame* frame) {
-    char text[12];
-    for(uint8_t row = 0; row < frame->row_count; row++) {
-        const int32_t y = ROW_HEIGHT * (row + 2) - 1;
-        snprintf(text, sizeof(text), "%06lX", (unsigned long)(frame->offset + row * HEX_COLUMNS));
-        canvas_draw_str(canvas, 0, y, text + (strlen(text) - 6));
-
-        for(uint8_t column = 0; column < HEX_COLUMNS; column++) {
-            const uint8_t index = row * HEX_COLUMNS + column;
-            const int32_t x = 40 + column * 14;
-            const bool exists = index < frame->byte_count;
-            const bool selected = frame->mode != VIEWING && row == frame->cursor_row &&
-                                  column == frame->cursor_column;
-            if(!exists && !selected) break;
-
-            const uint8_t byte = frame->bytes[row][column];
-            if(exists) {
-                snprintf(text, sizeof(text), "%02X", byte);
-            } else {
-                // Место для нового байта в конце файла
-                strlcpy(text, "++", sizeof(text));
-            }
-
-            if(selected) {
-                if(frame->mode == TYPING) {
-                    // Выделена только та цифра, которая меняется
-                    canvas_draw_box(canvas, x - 1 + frame->nibble * CHAR_WIDTH, y - 7, 7, 9);
-                    canvas_set_color(canvas, frame->nibble == 0 ? ColorWhite : ColorBlack);
-                    canvas_draw_glyph(canvas, x, y, text[0]);
-                    canvas_set_color(canvas, frame->nibble == 1 ? ColorWhite : ColorBlack);
-                    canvas_draw_glyph(canvas, x + CHAR_WIDTH, y, text[1]);
-                } else {
-                    canvas_draw_box(canvas, x - 1, y - 7, 13, 9);
-                    canvas_set_color(canvas, ColorWhite);
-                    canvas_draw_str(canvas, x, y, text);
-                }
-                canvas_set_color(canvas, ColorBlack);
-            } else {
-                canvas_draw_str(canvas, x, y, text);
-            }
-
-            if(exists) {
-                const bool printable = byte >= 0x20 && byte < 0x7F;
-                canvas_draw_glyph(
-                    canvas, 98 + column * CHAR_WIDTH, y, printable ? (char)byte : '.');
-            }
-        }
-    }
-}
-
-static void draw_keyboard(Canvas* canvas, const Frame* frame) {
-    canvas_draw_line(canvas, 0, KEYBOARD_Y - 1, 127, KEYBOARD_Y - 1);
-    for(uint8_t row = 0; row < KEYBOARD_ROWS; row++) {
-        const int32_t y = KEYBOARD_Y + ROW_HEIGHT * row;
-        for(uint8_t column = 0; column < KEYBOARD_COLUMNS; column++) {
-            const int32_t x = 1 + column * KEYBOARD_CELL_WIDTH;
-            const bool func = column == KEYBOARD_COLUMN_FUNC;
-            if(row == frame->key_row && column == frame->key_column) {
-                canvas_draw_box(
-                    canvas, func ? x + 7 : x - 1, y, func ? 20 : KEYBOARD_CELL_WIDTH, ROW_HEIGHT);
-                canvas_set_color(canvas, ColorWhite);
-            }
-            if(func) {
-                const char* label = row == KeyboardRowPage ? keyboard_next_page[frame->key_page] :
-                                    row == KeyboardRowDelete ? "DEL" :
-                                    frame->mode == NAMING    ? "OK" :
-                                                               "RET";
-                canvas_draw_str(canvas, x + 8, y + 7, label);
-            } else {
-                const char symbol = keyboard_pages[frame->key_page][row][column];
-                if(symbol == ' ') {
-                    // Пробел рисуем скобкой, иначе кнопки не видно
-                    canvas_draw_line(canvas, x, y + 6, x + 5, y + 6);
-                    canvas_draw_line(canvas, x, y + 4, x, y + 6);
-                    canvas_draw_line(canvas, x + 5, y + 4, x + 5, y + 6);
-                } else {
-                    canvas_draw_glyph(canvas, x, y + 7, symbol);
-                }
-            }
-            canvas_set_color(canvas, ColorBlack);
-        }
-    }
-}
-
 static void text_processor_app_draw_callback(Canvas* canvas, void* ctx) {
     furi_assert(ctx);
     TextProcessorApp* app = ctx;
     furi_mutex_acquire(app->mutex, FuriWaitForever);
-    const Frame* frame = &app->frame;
-
-    // Очищаем холст
-    canvas_clear(canvas);
-    canvas_set_color(canvas, ColorBlack);
-
-    switch(frame->mode) {
-    case START:
-        canvas_set_font(canvas, FontPrimary);
-        canvas_draw_str_aligned(
-            canvas, 64, 6, AlignCenter, AlignCenter, "Text processor " FAP_VERSION);
-        canvas_set_font(canvas, FontSecondary);
-        canvas_draw_str_aligned(
-            canvas, 64, 19, AlignCenter, AlignCenter, "View and edit any file");
-        canvas_draw_str_aligned(canvas, 64, 29, AlignCenter, AlignCenter, "as text or HEX");
-        canvas_draw_str_aligned(
-            canvas, 64, 43, AlignCenter, AlignCenter, "(c) 2024-2026 Fortunate");
-        elements_button_left(canvas, "Help");
-        elements_button_center(canvas, "Open");
-        elements_button_right(canvas, "New");
-        break;
-
-    case INSTRUCTION:
-        canvas_set_font(canvas, FontSecondary);
-        elements_multiline_text_aligned(
-            canvas,
-            2,
-            1,
-            AlignLeft,
-            AlignTop,
-            "OK: edit, then type\n"
-            "Hold OK: text / HEX, capital\n"
-            "DEL: after cursor\n"
-            "Hold DEL: before cursor\n"
-            "Back: return, save changes\n"
-            "Hold Back: exit");
-        break;
-
-    case LOADING:
-        canvas_set_font(canvas, FontPrimary);
-        canvas_draw_str_aligned(canvas, 64, 32, AlignCenter, AlignCenter, "Loading...");
-        break;
-
-    case BROWSING:
-        draw_list(canvas, frame);
-        break;
-
-    case NAMING:
-        draw_header(canvas, frame);
-        draw_text(canvas, frame);
-        draw_keyboard(canvas, frame);
-        break;
-
-    case SAVING:
-        canvas_set_font(canvas, FontPrimary);
-        canvas_draw_str_aligned(canvas, 64, 32, AlignCenter, AlignCenter, "Saving...");
-        break;
-
-    case VIEWING:
-    case EDITING:
-    case TYPING:
-        draw_header(canvas, frame);
-        if(frame->hex) {
-            draw_hex(canvas, frame);
-        } else {
-            draw_text(canvas, frame);
-        }
-        if(frame->mode == TYPING && !frame->hex) {
-            draw_keyboard(canvas, frame);
-        } else {
-            elements_scrollbar_pos(
-                canvas,
-                128,
-                ROW_HEIGHT + 1,
-                64 - ROW_HEIGHT - 1,
-                frame->percent * (SCROLL_STEP - 1) / 100,
-                SCROLL_STEP);
-        }
-        break;
-    }
-
+    screens_draw(canvas, &app->frame);
     furi_mutex_release(app->mutex);
 }
 
@@ -442,12 +153,13 @@ static void decode_text(const char* text, uint16_t* out, uint8_t limit) {
                 if(font_cyrillic_has(code)) symbol = code;
             }
             // Остальные байты этого же символа
-            while((*text & 0xC0) == 0x80) text++;
+            while((*text & 0xC0) == 0x80)
+                text++;
         }
         out[length++] = symbol;
     }
     out[length] = 0;
-    if(*text) out[length - 1] = '~'; // Не поместилось
+    if(*text) out[length - 1] = out[length - 2] = '.'; // Не поместилось
 }
 
 static void fill_text(TextProcessorApp* app, Frame* frame) {
@@ -495,11 +207,11 @@ static bool folder_is_root(const TextProcessorApp* app) {
 
 // Выбрана ли в списке папка
 static bool entry_is_folder(const TextProcessorApp* app) {
-    return app->entry_count && app->entries[app->entry_index][0] == ENTRY_FOLDER;
+    return app->entry_count && app->entries[app->list.selected][0] == ENTRY_FOLDER;
 }
 
 // Путь к папке. От длинного показываем конец: он важнее
-static void fill_path(TextProcessorApp* app, uint16_t* out) {
+static void fill_path(TextProcessorApp* app, uint16_t* out, uint8_t limit) {
     FuriString* path = furi_string_alloc();
     const char* inside = furi_string_get_cstr(app->folder) + strlen(STORAGE_EXT_PATH_PREFIX);
     furi_string_printf(path, "SD:%s", inside[0] ? inside : "/");
@@ -509,49 +221,40 @@ static void fill_path(TextProcessorApp* app, uint16_t* out) {
     for(const char* p = text; *p; p++) {
         if((*p & 0xC0) != 0x80) length++;
     }
-    if(length <= LAYOUT_COLUMNS) {
-        decode_text(text, out, LAYOUT_COLUMNS);
+    if(length <= limit) {
+        decode_text(text, out, limit);
     } else {
-        for(size_t skip = length - (LAYOUT_COLUMNS - 1); skip; skip--) {
+        for(size_t skip = length - (limit - 2); skip; skip--) {
             text++;
-            while((*text & 0xC0) == 0x80) text++;
+            while((*text & 0xC0) == 0x80)
+                text++;
         }
-        out[0] = '~';
-        decode_text(text, out + 1, LAYOUT_COLUMNS - 1);
+        out[0] = out[1] = '.';
+        decode_text(text, out + 2, limit - 2);
     }
     furi_string_free(path);
 }
 
 static void fill_list(TextProcessorApp* app, Frame* frame) {
-    fill_path(app, frame->path);
+    // Сдвинуть список так, чтобы выбранная запись была на экране
+    ink_list_move(&app->list, 0, app->entry_count, LIST_ROWS);
+    frame->list = app->list;
     frame->entry_count = app->entry_count;
-    frame->entry_index = app->entry_index;
     frame->creating = app->creating;
     frame->is_root = folder_is_root(app);
     frame->is_folder = entry_is_folder(app);
-    const uint16_t first = app->entry_index - app->entry_index % LIST_ROWS;
-    frame->row_count = MIN(app->entry_count - first, (int)LIST_ROWS);
+    frame->row_count = MIN(app->entry_count - app->list.offset, LIST_ROWS);
     for(uint8_t row = 0; row < frame->row_count; row++) {
-        const char* entry = app->entries[first + row];
-        uint16_t* out = frame->text[row];
-        if(entry[0] == ENTRY_FILE) {
-            decode_text(entry + 1, out, LAYOUT_COLUMNS);
-            continue;
-        }
-        // У папок справа стрелка
-        decode_text(entry + 1, out, LAYOUT_COLUMNS - 2);
-        uint8_t length = 0;
-        while(out[length]) length++;
-        while(length < LAYOUT_COLUMNS - 1) out[length++] = ' ';
-        out[length++] = '>';
-        out[length] = 0;
+        const char* entry = app->entries[app->list.offset + row];
+        frame->folders[row] = entry[0] == ENTRY_FOLDER;
+        decode_text(entry + 1, frame->labels[row], LABEL_LENGTH);
     }
 }
 
 static void fill_naming(TextProcessorApp* app, Frame* frame) {
     frame->hex = false;
     frame->row_count = 2;
-    fill_path(app, frame->text[0]);
+    fill_path(app, frame->text[0], LAYOUT_COLUMNS);
 
     // Длинное имя сдвигаем, чтобы курсор оставался на экране
     const uint8_t shift = app->name_cursor > LAYOUT_COLUMNS ? app->name_cursor - LAYOUT_COLUMNS :
@@ -568,6 +271,8 @@ static void update_screen(TextProcessorApp* app) {
     frame->key_page = app->key_page;
     frame->key_row = app->key_row;
     frame->key_column = app->key_column;
+    frame->busy_phase = app->busy_phase;
+    if(app->mode == BROWSING || app->mode == LOADING) fill_path(app, frame->path, LABEL_LENGTH);
     if(app->mode == BROWSING) fill_list(app, frame);
     if(app->mode == NAMING) fill_naming(app, frame);
     if(app->mode == VIEWING || app->mode == EDITING || app->mode == TYPING) {
@@ -578,6 +283,7 @@ static void update_screen(TextProcessorApp* app) {
         frame->modified = document_is_modified(app->document);
         frame->row_count = MIN(left, rows);
         // Последняя строка на экране - значит, досмотрели до конца
+        frame->scrollable = app->top > 0 || left > rows;
         frame->percent = left <= rows ? 100 : (uint64_t)app->top * 100 / size;
         if(app->hex) {
             fill_hex(app, frame);
@@ -639,7 +345,7 @@ static void update_name(TextProcessorApp* app) {
     FuriString* name = furi_string_alloc();
     path_extract_basename(document_get_path(app->document), name);
     furi_mutex_acquire(app->mutex, FuriWaitForever);
-    decode_text(furi_string_get_cstr(name), app->frame.name, NAME_LENGTH);
+    decode_text(furi_string_get_cstr(name), app->frame.name, LABEL_LENGTH);
     furi_mutex_release(app->mutex);
     furi_string_free(name);
 }
@@ -680,7 +386,7 @@ static void free_list(TextProcessorApp* app) {
     app->entries = NULL;
     app->entry_count = 0;
     app->entry_capacity = 0;
-    app->entry_index = 0;
+    app->list = (InkList){0};
 }
 
 // Вставить запись по алфавиту. false - список полон или мало памяти
@@ -725,25 +431,29 @@ static void open_list(TextProcessorApp* app, const char* selected) {
     char* entry = malloc(ENTRY_NAME_SIZE + 1);
     FileInfo info;
     bool complete = true;
+    uint32_t next_frame = furi_get_tick() + LOADING_DELAY;
     File* dir = storage_file_alloc(app->storage);
     const bool opened = storage_dir_open(dir, furi_string_get_cstr(app->folder));
     while(opened && complete && storage_dir_read(dir, &info, entry + 1, ENTRY_NAME_SIZE)) {
+        // Папка читается долго - показываем, что программа работает
+        if((int32_t)(furi_get_tick() - next_frame) >= 0) {
+            next_frame = furi_get_tick() + LOADING_STEP;
+            app->mode = LOADING;
+            app->busy_phase++;
+            update_screen(app);
+        }
         const bool folder = file_info_is_dir(&info);
         // Скрытые не показываем, файлы нужны только при выборе файла
         if(entry[1] == '.' || (!folder && app->creating)) continue;
         entry[0] = folder ? ENTRY_FOLDER : ENTRY_FILE;
         complete = add_entry(app, entry);
-        if(app->entry_count == LIST_STEP && app->mode != LOADING) {
-            app->mode = LOADING;
-            update_screen(app);
-        }
     }
     storage_dir_close(dir);
     storage_file_free(dir);
     free(entry);
 
     for(uint16_t i = 0; selected && i < app->entry_count; i++) {
-        if(strcmp(app->entries[i] + 1, selected) == 0) app->entry_index = i;
+        if(strcmp(app->entries[i] + 1, selected) == 0) app->list.selected = i;
     }
     app->mode = BROWSING;
     if(!opened) {
@@ -758,7 +468,7 @@ static void open_list(TextProcessorApp* app, const char* selected) {
 // Полный путь к выбранной записи
 static void get_entry_path(TextProcessorApp* app, FuriString* path) {
     furi_string_printf(
-        path, "%s/%s", furi_string_get_cstr(app->folder), app->entries[app->entry_index] + 1);
+        path, "%s/%s", furi_string_get_cstr(app->folder), app->entries[app->list.selected] + 1);
 }
 
 static void enter_folder(TextProcessorApp* app) {
@@ -1046,17 +756,17 @@ static void move_selection(TextProcessorApp* app, bool down) {
     if(app->repeat_count == 0) {
         // Нажатие на краю списка переходит на другой край
         if(down) {
-            app->entry_index = app->entry_index == last ? 0 : app->entry_index + 1;
+            app->list.selected = app->list.selected == last ? 0 : app->list.selected + 1;
         } else {
-            app->entry_index = app->entry_index == 0 ? last : app->entry_index - 1;
+            app->list.selected = app->list.selected == 0 ? last : app->list.selected - 1;
         }
         return;
     }
     const uint16_t step = app->repeat_count < 8 ? 1 : app->repeat_count < 20 ? 4 : 16;
     if(down) {
-        app->entry_index = MIN(app->entry_index + step, (int)last);
+        app->list.selected = MIN(app->list.selected + step, (int)last);
     } else {
-        app->entry_index = app->entry_index > step ? app->entry_index - step : 0;
+        app->list.selected = app->list.selected > step ? app->list.selected - step : 0;
     }
 }
 
