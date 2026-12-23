@@ -2,7 +2,7 @@
 
 #include <furi.h>
 
-#define TAG "TextEditor"
+#define TAG "TextProcessor"
 
 // Кэш чтения: две страницы, чтобы проход через их границу не читал карту на каждом шаге
 #define PAGE_SIZE 512u

@@ -1,4 +1,4 @@
-# Метка vX.Y собирает программу и выкладывает text_editor.fap в Releases.
+# Метка vX.Y собирает программу и выкладывает text_processor.fap в Releases.
 # Описание выпуска - .github/release-notes/vX.Y.md
 name: Release
 
@@ -19,7 +19,7 @@ jobs:
       - name: Check version
         run: |
           grep -qF "fap_version=\"${GITHUB_REF_NAME#v}\"" application.fam
-          grep -qF "FAP_VERSION \"${GITHUB_REF_NAME#v}\"" text_editor.c
+          grep -qF "FAP_VERSION \"${GITHUB_REF_NAME#v}\"" text_processor.c
           test -f ".github/release-notes/$GITHUB_REF_NAME.md"
 
       - name: Build
@@ -31,12 +31,18 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           # Недоступная в прошивке функция - только предупреждение, но программа не запустится
           ! grep -q "may not be runnable" build.log
-          echo "::notice::$(grep -o 'Target: .*' build.log) sha256 $(sha256sum dist/text_editor.fap | cut -d' ' -f1)"
+          echo "::notice::$(grep -o 'Target: .*' build.log) sha256 $(sha256sum dist/text_processor.fap | cut -d' ' -f1)"
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" dist/text_editor.fap
-          --verify-tag --title "Text Editor ${GITHUB_REF_NAME#v}"
-          --notes-file ".github/release-notes/$GITHUB_REF_NAME.md"
+        # Выпуск с этой меткой уже есть - обновляем его
+        run: |
+          title="Text processor ${GITHUB_REF_NAME#v}"
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file "$notes" --latest
+            gh release upload "$GITHUB_REF_NAME" dist/text_processor.fap --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/text_processor.fap --verify-tag --title "$title" --notes-file "$notes"
+          fi

@@ -1,6 +1,6 @@
-# Text Editor для Flipper Zero
+# Text processor для Flipper Zero
 
-[English version below](#text-editor-for-flipper-zero)
+[English version below](#text-processor-for-flipper-zero)
 
 Создание, просмотр и правка файлов прямо на Flipper Zero, без компьютера и телефона: как текст и как HEX.
 
@@ -30,9 +30,9 @@
 
 Нужна прошивка [Unleashed](https://github.com/DarkFlippers/unleashed-firmware) с API 88.x (проверено сборкой для unlshd-098).
 
-1. Скачайте [`text_editor.fap`](https://github.com/Rodov/FlipperZero-Text_Editor/releases/latest/download/text_editor.fap) последней версии. Все версии и список изменений - в [Releases](https://github.com/Rodov/FlipperZero-Text_Editor/releases).
+1. Скачайте [`text_processor.fap`](https://github.com/Rodov/FlipperZero-Text_Editor/releases/latest/download/text_processor.fap) последней версии. Все версии и список изменений - в [Releases](https://github.com/Rodov/FlipperZero-Text_Editor/releases).
 2. Скопируйте его на SD-карту в папку `apps/Tools`.
-3. На Flipper откройте **Apps → Tools → TXT editor**.
+3. На Flipper откройте **Apps → Tools → Text processor**.
 
 ## Управление
 
@@ -78,13 +78,13 @@ ufbt update --index-url=https://up.unleashedflip.com/directory.json
 ufbt
 ```
 
-Собранный файл появится в `dist/text_editor.fap`, в репозитории он не хранится.
+Собранный файл появится в `dist/text_processor.fap`, в репозитории он не хранится.
 
 Выпуски собирает GitHub: метка `vX.Y` запускает `.github/workflows/release.yml`, описание берётся из `.github/release-notes/vX.Y.md`.
 
 | Файл | Что внутри |
 |---|---|
-| `text_editor.c` | Экраны, кнопки, запуск и завершение |
+| `text_processor.c` | Экраны, кнопки, запуск и завершение |
 | `document.c` | Чтение файла частями, список правок, сохранение |
 | `layout.c` | Разбиение текста на строки экрана |
 | `keyboard.h` | Раскладка экранной клавиатуры |
@@ -96,11 +96,11 @@ ufbt
 
 ---
 
-# Text Editor for Flipper Zero
+# Text processor for Flipper Zero
 
 Create, view and edit files right on the Flipper Zero, as text or as HEX. Files are read in parts, so size is not limited by memory (up to 2 GB).
 
-**Install:** download [`text_editor.fap`](https://github.com/Rodov/FlipperZero-Text_Editor/releases/latest/download/text_editor.fap) (all versions are in [Releases](https://github.com/Rodov/FlipperZero-Text_Editor/releases)) and copy it to `apps/Tools` on the SD card. Requires [Unleashed](https://github.com/DarkFlippers/unleashed-firmware) firmware with API 88.x (built against unlshd-098).
+**Install:** download [`text_processor.fap`](https://github.com/Rodov/FlipperZero-Text_Editor/releases/latest/download/text_processor.fap) (all versions are in [Releases](https://github.com/Rodov/FlipperZero-Text_Editor/releases)) and copy it to `apps/Tools` on the SD card. Requires [Unleashed](https://github.com/DarkFlippers/unleashed-firmware) firmware with API 88.x (built against unlshd-098).
 
 **Controls**
 

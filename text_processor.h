@@ -97,4 +97,4 @@ typedef struct {
     uint8_t key_page;
     uint8_t key_row;
     uint8_t key_column;
-} TextEditorApp;
+} TextProcessorApp;
