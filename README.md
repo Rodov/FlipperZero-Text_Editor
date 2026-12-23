@@ -30,7 +30,7 @@
 
 Нужна прошивка [Unleashed](https://github.com/DarkFlippers/unleashed-firmware) с API 88.x (проверено сборкой для unlshd-098).
 
-1. Скачайте [`text_processor.fap`](https://github.com/Rodov/FlipperZero-Text_Editor/releases/latest/download/text_processor.fap) последней версии. Все версии и список изменений - в [Releases](https://github.com/Rodov/FlipperZero-Text_Editor/releases).
+1. Скачайте [`text_processor.fap`](https://github.com/Rodov/FlipperZero-Text_Processor/releases/latest/download/text_processor.fap) последней версии. Все версии и список изменений - в [Releases](https://github.com/Rodov/FlipperZero-Text_Processor/releases).
 2. Скопируйте его на SD-карту в папку `apps/Tools`.
 3. На Flipper откройте **Apps → Tools → Text processor**.
 
@@ -100,7 +100,7 @@ ufbt
 
 Create, view and edit files right on the Flipper Zero, as text or as HEX. Files are read in parts, so size is not limited by memory (up to 2 GB).
 
-**Install:** download [`text_processor.fap`](https://github.com/Rodov/FlipperZero-Text_Editor/releases/latest/download/text_processor.fap) (all versions are in [Releases](https://github.com/Rodov/FlipperZero-Text_Editor/releases)) and copy it to `apps/Tools` on the SD card. Requires [Unleashed](https://github.com/DarkFlippers/unleashed-firmware) firmware with API 88.x (built against unlshd-098).
+**Install:** download [`text_processor.fap`](https://github.com/Rodov/FlipperZero-Text_Processor/releases/latest/download/text_processor.fap) (all versions are in [Releases](https://github.com/Rodov/FlipperZero-Text_Processor/releases)) and copy it to `apps/Tools` on the SD card. Requires [Unleashed](https://github.com/DarkFlippers/unleashed-firmware) firmware with API 88.x (built against unlshd-098).
 
 **Controls**
 
