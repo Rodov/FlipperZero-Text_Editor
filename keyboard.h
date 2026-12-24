@@ -11,32 +11,32 @@
 #define KEYBOARD_COLUMN_FUNC (KEYBOARD_COLUMNS - 1u)
 
 typedef enum {
-    KeyboardRowPage, // Латиница / кириллица / цифры и знаки
+    KeyboardRowPage, // Латиница / цифры и знаки / кириллица
     KeyboardRowDelete,
     KeyboardRowReturn,
 } KeyboardFuncRow;
 
 typedef enum {
     KeyboardPageLatin,
-    KeyboardPageCyrillic,
     KeyboardPageDigits,
+    KeyboardPageCyrillic,
     KEYBOARD_PAGES,
 } KeyboardPage;
 
 // Коды Unicode. Заглавные буквы вводятся удержанием OK, поэтому страниц для них нет
 static const uint16_t keyboard_pages[KEYBOARD_PAGES][KEYBOARD_ROWS][KEYBOARD_COLUMN_FUNC + 1] = {
     {u"qwertyuiop-/", u"asdfghjkl:'=", u"zxcvbnm_,.? "},
-    {u"йцукенгшщзхъ", u"фывапролджэё", u"ячсмитьбю., "},
     {u"1234567890.-", u"!\"#$%&()*+;@", u"<>[]{}\\^`|~ "},
+    {u"йцукенгшщзхъ", u"фывапролджэё", u"ячсмитьбю., "},
 };
 
-static const uint16_t keyboard_page_names[KEYBOARD_PAGES][4] = {u"ABC", u"АБВ", u"123"};
+static const uint16_t keyboard_page_names[KEYBOARD_PAGES][4] = {u"ABC", u"123", u"АБВ"};
 
 // Страница, на которую переключит кнопка. В именах файлов русских букв быть не может:
 // прошивка хранит имена без Unicode, и на компьютере они бы не читались
 static inline uint8_t keyboard_next_page(uint8_t page, bool naming) {
     page = (page + 1) % KEYBOARD_PAGES;
-    return naming && page == KeyboardPageCyrillic ? KeyboardPageDigits : page;
+    return naming && page == KeyboardPageCyrillic ? KeyboardPageLatin : page;
 }
 
 // Заглавная буква, у остальных символов - они же

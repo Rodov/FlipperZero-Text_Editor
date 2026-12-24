@@ -1,6 +1,6 @@
 ## 2.5
 
-- Russian page on the on-screen keyboard: the top right key cycles through `ABC`, `АБВ` and `123`
+- Russian page on the on-screen keyboard: the top right key cycles through `ABC`, `123` and `АБВ`
 - Cyrillic letters are now the same size as Latin ones
 
 ## 2.4

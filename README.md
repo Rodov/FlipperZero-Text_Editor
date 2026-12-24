@@ -53,7 +53,7 @@
 | Ввод в HEX | Вверх/Вниз - изменить цифру, Влево/Вправо - другая цифра | Готово | - | Правка |
 
 - Список файлов и выбор папки в первый раз открываются с корня SD-карты, потом - с той папки, где вы были в последний раз, даже после перезапуска. Если этой папки уже нет, список начнётся с корня.
-- Клавиша справа вверху переключает страницы по кругу: `ABC` - английские буквы, `АБВ` - русские, `123` - цифры и знаки. На ней написано, что откроется дальше. `RET` - новая строка.
+- Клавиша справа вверху переключает страницы по кругу: `ABC` - английские буквы, `123` - цифры и знаки, `АБВ` - русские буквы. На ней написано, что откроется дальше. `RET` - новая строка.
 - **Удержание «Назад»** в любом режиме закрывает программу. Если есть изменения, она спросит о сохранении.
 - При удержании Влево/Вправо в просмотре шаг постепенно растёт, чтобы быстро пролистать большой файл.
 - В HEX новый байт добавляется в конце файла, на месте `++`.
@@ -117,7 +117,7 @@ Create, view and edit files right on the Flipper Zero, as text or as HEX. Files 
 - **File list:** Up/Down - select, Right - enter a folder, Left - one level up, OK - open the file, Back - start screen. The list starts in the folder you used last (kept between launches), or in the SD card root.
 - **View:** Up/Down - line, Left/Right - page (hold to speed up), OK - edit, Back - choose another file.
 - **Edit:** arrows move the cursor, OK - type, Back - return to view; asks to save if there are changes.
-- **Typing text:** arrows and OK press the on-screen keys, hold OK - capital letter. `DEL` deletes the character after the cursor, hold it to delete characters before the cursor. The top right key cycles through the pages `ABC` (English), `АБВ` (Russian) and `123` (digits and symbols); it shows the page that comes next.
+- **Typing text:** arrows and OK press the on-screen keys, hold OK - capital letter. `DEL` deletes the character after the cursor, hold it to delete characters before the cursor. The top right key cycles through the pages `ABC` (English), `123` (digits and symbols) and `АБВ` (Russian); it shows the page that comes next.
 - **Typing HEX:** Up/Down change a digit, Left/Right select it. `++` at the end of the file adds a byte.
 - **Hold OK** in View and Edit switches between text and HEX. **Hold Back** exits and asks to save changes.
 
