@@ -1,3 +1,8 @@
+## 2.5
+
+- Russian page on the on-screen keyboard: the top right key cycles through `ABC`, `АБВ` and `123`
+- Cyrillic letters are now the same size as Latin ones
+
 ## 2.4
 
 - New look: screens are drawn with the Ink library (headers, buttons, list rows, highlight)

@@ -14,7 +14,7 @@
 #define KEYBOARD_CELL_WIDTH 8
 
 #ifndef FAP_VERSION
-#define FAP_VERSION "2.4"
+#define FAP_VERSION "2.5"
 #endif
 
 // ********************
@@ -196,21 +196,26 @@ static void draw_keyboard(Canvas* canvas, const Frame* frame) {
         const int32_t y = KEYBOARD_Y + ROW_HEIGHT * row;
         for(uint8_t column = 0; column < KEYBOARD_COLUMN_FUNC; column++) {
             const int32_t x = KEYBOARD_X + column * KEYBOARD_CELL_WIDTH;
-            const char symbol = keyboard_pages[frame->key_page][row][column];
+            const uint16_t symbol = keyboard_pages[frame->key_page][row][column];
             if(symbol == ' ') {
                 // Пробел рисуем скобкой, иначе кнопки не видно
                 canvas_draw_line(canvas, x, y + 6, x + 5, y + 6);
                 canvas_draw_line(canvas, x, y + 4, x, y + 6);
                 canvas_draw_line(canvas, x + 5, y + 4, x + 5, y + 6);
             } else {
-                canvas_draw_glyph(canvas, x, y + 7, symbol);
+                draw_symbol(canvas, x, y + 7, symbol);
             }
         }
-        const char* label = row == KeyboardRowPage   ? keyboard_next_page[frame->key_page] :
-                            row == KeyboardRowDelete ? "DEL" :
-                            frame->mode == NAMING    ? "OK" :
-                                                       "RET";
-        canvas_draw_str(canvas, func_x + 1, y + 7, label);
+        const bool naming = frame->mode == NAMING;
+        const uint16_t* label =
+            row == KeyboardRowPage ?
+                keyboard_page_names[keyboard_next_page(frame->key_page, naming)] :
+            row == KeyboardRowDelete ? u"DEL" :
+            naming                   ? u"OK" :
+                                       u"RET";
+        for(uint8_t i = 0; label[i]; i++) {
+            draw_symbol(canvas, func_x + 1 + i * CHAR_WIDTH, y + 7, label[i]);
+        }
     }
 
     const int32_t y = KEYBOARD_Y + ROW_HEIGHT * frame->key_row - 1;

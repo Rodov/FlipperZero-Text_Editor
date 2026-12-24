@@ -896,7 +896,7 @@ static void press_key(TextProcessorApp* app, InputType type) {
         } else if(type == InputTypeRepeat) {
             return;
         } else if(app->key_row == KeyboardRowPage) {
-            app->key_page = (app->key_page + 1) % KEYBOARD_PAGES;
+            app->key_page = keyboard_next_page(app->key_page, app->mode == NAMING);
         } else if(app->mode == NAMING) {
             create_file(app);
         } else if(app->crlf) {
@@ -908,11 +908,17 @@ static void press_key(TextProcessorApp* app, InputType type) {
     }
     if(type == InputTypeRepeat) return;
 
-    char symbol = keyboard_pages[app->key_page][app->key_row][app->key_column];
-    const bool letter = symbol >= 'a' && symbol <= 'z';
+    uint16_t symbol = keyboard_pages[app->key_page][app->key_row][app->key_column];
     // Удержание - заглавная буква
-    if(type == InputTypeLong && letter) symbol -= 0x20;
-    type_bytes(app, &symbol, 1);
+    if(type == InputTypeLong) symbol = keyboard_capital(symbol);
+    if(symbol < 0x80) {
+        const char byte = symbol;
+        type_bytes(app, &byte, 1);
+    } else {
+        // Все русские буквы занимают в UTF-8 два байта
+        const char bytes[] = {0xC0 | symbol >> 6, 0x80 | (symbol & 0x3F)};
+        type_bytes(app, bytes, sizeof(bytes));
+    }
 }
 
 static void input_keyboard(TextProcessorApp* app, const InputEvent* event) {
